@@ -45,3 +45,26 @@ Use typed operations, explicit state ownership, bounded queues and replaceable I
 
 Layout: `src/` domain/adapters, `tests/` fixtures, `formal/` models, `bench/` workloads, `docs/` evidence. See [spec](https://github.com/atto-lang/atto-spec) and [POC conformance](https://github.com/atto-poc/atto-poc-conformance).
 <!-- /atto-poc-roadmap-v1 -->
+
+<!-- atto-poc-implementation-v2 -->
+## Detailed implementation design (proposed)
+
+**Components:** Page store, B-tree, transaction manager, write-ahead journal. Use explicit owners and bounded typed messages.
+
+### Algorithm and implementation order
+Start with ordered in-memory index, then fixed-size pages and checksummed WAL; journal commit before publishing durable state, recover committed records only; bound page cache.
+
+### Executable acceptance workload
+Run 1000 seeded key/value operations against map oracle; inject crash at each write boundary and verify recovered committed prefix.
+
+### Formal obligations
+B-tree ordering, transaction atomicity and recovery equivalence under documented storage assumptions. Record model scope, assumptions and counterexamples; model-only evidence is not guest evidence.
+
+### Performance experiment
+Reads/writes/sec, fsync p99, cache hit rate and file size. Pin workload and source/compiler SHAs; record actual runner, allocation and peak memory.
+
+### Delivery gates
+1. Deterministic Atto fixture and independent oracle with negative cases.
+2. Real guest integration, bounded-resource and interruption tests.
+3. Formal checks and applicable backend parity; AOT and zero-guest-GC require measured evidence. Zero-step CI is NOT_EXECUTED.
+<!-- /atto-poc-implementation-v2 -->
