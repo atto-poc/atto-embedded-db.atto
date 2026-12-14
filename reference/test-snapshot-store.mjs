@@ -29,3 +29,15 @@ for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++){
   histories++;
 }
 console.log("PASS snapshot/WAL isolation",JSON.stringify({histories,cuts}));
+
+const small=new SnapshotStore("",2,4096,1),a=small.begin();
+ok(small.commit(a,[["x",1]])==="committed","one key");
+const b=small.begin(),oldBytes=small.bytes();
+ok(small.commit(b,[["y",2]])==="capacity","key quota");
+ok(small.bytes()===oldBytes&&small.read(b,"x")===1,"capacity preserves snapshot");
+ok(small.commit(b,[["x",null],["y",2]])==="committed","replacement at capacity");
+const bounded=new SnapshotStore("",2,encode([1,[["x",1]]]).length,1);
+const t=bounded.begin();ok(bounded.commit(t,[["x",1]])==="committed","exact log quota");
+const u=bounded.begin(),prefix=bounded.bytes();ok(bounded.commit(u,[["x",2]])==="capacity"&&bounded.bytes()===prefix,"log quota atomic");
+let denied=0;for(const args of [[prefix,2,prefix.length-1,1],["",2,0,1],["",2,4096,0],[small.bytes(),2,1,1]]){try{new SnapshotStore(...args)}catch{denied++}}
+ok(denied===4,"invalid recovery budget");console.log("PASS snapshot quotas",denied);
