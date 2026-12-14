@@ -1,0 +1,10 @@
+name: wal-reference
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  wal:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node reference/test-file-wal.mjs
