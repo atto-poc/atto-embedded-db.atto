@@ -3,7 +3,21 @@
 function assert(ok,msg){if(!ok)throw Error(msg)}
 function crc32(s){let c=0xffffffff;for(let i=0;i<s.length;i++){c^=s.charCodeAt(i);for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0)}return ((c^0xffffffff)>>>0).toString(16).padStart(8,"0")}
 function validate(tx){if(!Array.isArray(tx)||tx.length!==2||!Number.isSafeInteger(tx[0])||tx[0]<1||!Array.isArray(tx[1])||!tx[1].length||tx[1].length>32)throw Error("transaction");const keys=new Set();for(const pair of tx[1]){if(!Array.isArray(pair)||pair.length!==2||typeof pair[0]!=="string"||!/^[a-z][a-z0-9_]{0,31}$/.test(pair[0])||!(pair[1]===null||Number.isSafeInteger(pair[1]))||keys.has(pair[0]))throw Error("operation");keys.add(pair[0])}}
+function ownArray(value,min,max){
+  if(!Array.isArray(value)||Object.getPrototypeOf(value)!==Array.prototype||value.length<min||value.length>max)throw Error("array shape");
+  const copy=[];
+  for(let i=0;i<value.length;i++){
+    const d=Object.getOwnPropertyDescriptor(value,String(i));
+    if(!d||!Object.hasOwn(d,"value"))throw Error("array data");
+    copy.push(d.value);
+  }
+  return copy;
+}
 function encode(tx){
+  // Snapshot only ordinary dense own-data arrays. Never serialize caller toJSON
+  // or call accessors after validating an operation.
+  tx=ownArray(tx,2,2);
+  tx[1]=ownArray(tx[1],1,32).map(pair=>ownArray(pair,2,2));
   validate(tx);const body=JSON.stringify(tx),line=crc32(body)+" "+body;
   if(line.length>4096)throw Error("frame budget");
   return line+"\n";
@@ -89,6 +103,17 @@ function byteAdmissionTests(){
   const ops=Array.from({length:32},(_,i)=>["k"+String(i).padStart(31,"0"),Number.MAX_SAFE_INTEGER]);
   const encoded=encode([Number.MAX_SAFE_INTEGER,ops]);
   assert(encoded.length<=4097,"maximum canonical frame");
-  return {denied,largestFrame:encoded.length};
+  let getters=0,malformed=0;
+  const pair=["x",1];Object.defineProperty(pair,"1",{get(){getters++;return 2}});
+  const sparse=Array(2);sparse[0]="x";
+  const opsWithGetter=[["x",1]];Object.defineProperty(opsWithGetter,"0",{get(){getters++;return ["x",1]}});
+  for(const tx of [[1,[pair]],[1,[sparse]],[1,opsWithGetter]]){
+    let rejected=false;try{encode(tx)}catch{rejected=true}
+    assert(rejected,"nondata encoder input");malformed++;
+  }
+  const input=[1,[["x",1]]];input.toJSON=()=>{getters++;return [1,[["x",99]]]};
+  input[1][0].toJSON=input.toJSON;
+  assert(recover(encode(input)).map.get("x")===1&&getters===0,"encoder never calls toJSON/getters");
+  return {denied,largestFrame:encoded.length,malformed};
 }
 export {encode,recover,tests,createRecovery,streamingTests,byteAdmissionTests};
