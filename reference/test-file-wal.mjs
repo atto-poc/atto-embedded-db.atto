@@ -1,4 +1,4 @@
-import {encode,recover,tests} from './wal.mjs';
+import {encode,recover,tests,streamingTests} from './wal.mjs';
 import {mkdtempSync,openSync,writeSync,fsyncSync,closeSync,readFileSync,truncateSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -15,5 +15,5 @@ try {
     assert.deepEqual([...r.map],cut===second.length?[['b',7]]:[['a',5],['b',9]]);
     if(cut!==second.length){truncateSync(path,r.valid);append(second);assert.equal(recover(readFileSync(path).toString('latin1')).seq,2)}
   }
-  console.log('PASS WAL host file adapter',JSON.stringify(tests()),'file cuts',second.length+1);
+  console.log('PASS WAL host file adapter',JSON.stringify(tests()),JSON.stringify(streamingTests()),'file cuts',second.length+1);
 } finally {rmSync(root,{recursive:true,force:true})}
